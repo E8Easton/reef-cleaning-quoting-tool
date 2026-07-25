@@ -1,0 +1,12 @@
+[build]
+  publish = "."
+  command = "node scripts/write-config.js"
+
+[functions]
+  directory = "netlify/functions"
+  node_bundler = "esbuild"
+
+[[redirects]]
+  from = "/api/*"
+  to = "/.netlify/functions/:splat"
+  status = 200

@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,viewport-fit=cover">
+<title>Reef — Quote Builder</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+
+<div class="orb o1"></div><div class="orb o2"></div><div class="orb o3"></div>
+
+<div class="topbar">
+  <div class="areapill">
+    <span class="dot searching" id="geoDot"></span>
+    <span class="txt"><span id="tbArea">Finding your area…</span><small id="tbTag">Service area</small></span>
+    <button class="chg" id="tbChange">Change</button>
+  </div>
+  <div class="tabs">
+    <button class="tab active" data-v="build">Quote builder</button>
+    <button class="tab" data-v="saved">Saved quotes <span class="cnt" id="tabCount">0</span></button>
+  </div>
+</div>
+
+<div class="shell view on" id="viewBuild">
+
+  <aside class="side">
+    <div class="side-head">
+      <div class="logo" aria-hidden="true"></div>
+      <div><h1>Reef Cleaning</h1><p>Quote builder</p></div>
+    </div>
+
+    <div class="sum-title">Booking summary</div>
+    <div class="sum" id="sum"></div>
+
+    <div class="total">
+      <div class="lab">Total</div>
+      <div class="amt"><span id="total">$0</span><small id="was"></small></div>
+      <div class="per" id="per"></div>
+    </div>
+
+    <button class="linkbtn" id="mineBtn">Show my numbers</button>
+    <div class="mine" id="mine">
+      <div><div class="k">Cleaner</div><div class="v" id="mPay">$0</div></div>
+      <div><div class="k">You keep</div><div class="v" id="mProfit">$0</div></div>
+      <div><div class="k">Margin</div><div class="v" id="mMargin">0%</div></div>
+      <div><div class="k">Job time</div><div class="v" id="mHours">0h</div></div>
+    </div>
+
+    <div class="side-actions">
+      <button class="btn btn-p" id="saveBtn">Save quote</button>
+      <button class="btn btn-g" id="newBtn">New quote</button>
+    </div>
+
+  </aside>
+
+  <main class="main">
+    <div class="main-head">
+      <div><h2>Build a quote</h2><p>Same flow the client sees. Price updates as you go.</p></div>
+      <button class="iconb" id="setBtn" aria-label="Pricing settings">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="2"/><path d="M19.4 15a1.6 1.6 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.6 1.6 0 00-2.8 1.1V21a2 2 0 11-4 0v-.1A1.6 1.6 0 006.3 19.7l-.1.1a2 2 0 11-2.8-2.8l.1-.1A1.6 1.6 0 003.1 14H3a2 2 0 110-4h.1a1.6 1.6 0 001.2-2.7l-.1-.1a2 2 0 112.8-2.8l.1.1A1.6 1.6 0 0010 3.1V3a2 2 0 114 0v.1a1.6 1.6 0 002.7 1.2l.1-.1a2 2 0 112.8 2.8l-.1.1a1.6 1.6 0 001.1 2.7H21a2 2 0 110 4h-.1a1.6 1.6 0 00-1.5 1z" stroke="currentColor" stroke-width="1.6"/></svg>
+      </button>
+    </div>
+
+    <section class="parsebox">
+      <div class="pb-head">
+        <div>
+          <div class="pb-title">Paste a Thumbtack request</div>
+          <div class="pb-sub">Copy the customer's message, drop it here, and I'll fill in what I can find.</div>
+        </div>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2" stroke="currentColor" stroke-width="1.8"/><rect x="9" y="3" width="6" height="4" rx="1" stroke="currentColor" stroke-width="1.8"/></svg>
+      </div>
+      <textarea class="pb-text" id="pbText" spellcheck="false" placeholder="Example: 3 bedrooms • 2 bathrooms • Deep cleaning • 1,800 sq ft • Fridge and oven cleaning • Pets in home • Just once"></textarea>
+      <div class="pb-actions">
+        <button class="btn btn-p" id="pbParse" style="padding:11px 18px">Read it &amp; fill in</button>
+        <button class="btn btn-g" id="pbClear" style="padding:11px 18px;color:var(--ink);background:var(--soft);border:1px solid var(--line)">Clear</button>
+        <span class="pb-result" id="pbResult"></span>
+      </div>
+    </section>
+
+    <section><div class="slabel"><span class="num">1</span> Industry</div><div class="tiles" id="industry"></div></section>
+    <section><div class="slabel"><span class="num">2</span> Service</div><div class="tiles" id="service"></div></section>
+    <section><div class="slabel"><span class="num">3</span> Frequency</div><div class="pills" id="freq"></div></section>
+
+    <section id="scopeSec">
+      <div class="slabel"><span class="num">4</span> What needs cleaned</div>
+      <div class="counts" id="counts"></div>
+      <div class="sq" style="margin-top:10px">
+        <div class="sq-top">
+          <span class="n">Square footage</span>
+          <span class="sqnum"><input type="number" id="sqNum" min="100" max="50000" step="50" value="1600"><span class="u">sq ft</span></span>
+        </div>
+        <input type="range" id="sqft" min="400" max="7000" step="100" value="1600">
+        <div class="sq-ends"><span>400</span><span>7,000 — type above for more</span></div>
+      </div>
+      <div class="extras" style="margin-top:10px">
+        <button class="ex" id="basement" aria-pressed="false">Basement<span class="p">+$40</span></button>
+      </div>
+    </section>
+
+    <section id="hourlySec" style="display:none">
+      <div class="slabel"><span class="num">4</span> Hours</div>
+      <div class="counts">
+        <div class="count"><div class="n">Hours booked<span>Billed at the hourly rate</span></div>
+          <div class="stp"><button data-k="hours" data-d="-1">−</button><span class="v" id="vHours">3</span><button data-k="hours" data-d="1">+</button></div></div>
+        <div class="count"><div class="n">Cleaners on site<span>Multiplies the hourly rate</span></div>
+          <div class="stp"><button data-k="crew" data-d="-1">−</button><span class="v" id="vCrew">1</span><button data-k="crew" data-d="1">+</button></div></div>
+      </div>
+    </section>
+
+    <section><div class="slabel"><span class="num">5</span> Extras</div><div class="extras" id="extras"></div></section>
+
+    <section>
+      <div class="slabel"><span class="num">6</span> Customer details</div>
+      <div class="grid2">
+        <input class="inp" id="fname" placeholder="First name">
+        <input class="inp" id="lname" placeholder="Last name">
+        <input class="inp" id="email" type="email" placeholder="Email address">
+        <input class="inp" id="phone" type="tel" placeholder="Phone number">
+      </div>
+      <div class="grid3" style="margin-top:10px">
+        <input class="inp" id="addr" placeholder="Street address">
+        <input class="inp" id="apt" placeholder="Apt / Unit">
+      </div>
+    </section>
+
+    <section>
+      <div class="slabel"><span class="num">7</span> Access &amp; notes</div>
+      <div class="tiles" id="access"></div>
+      <textarea class="inp" id="notes" style="margin-top:10px" placeholder="Notes for the provider — pets, problem areas, products to use, parking, anything they need to know"></textarea>
+      <textarea class="inp" id="special" style="margin-top:8px" placeholder="Special instructions from the client"></textarea>
+    </section>
+
+    <section>
+      <div class="slabel"><span class="num">8</span> Message to send</div>
+      <div class="msgtabs">
+        <button class="msgtab active" id="mtA" data-m="a">Option A · Asks questions</button>
+        <button class="msgtab" id="mtB" data-m="b">Option B · Direct</button>
+      </div>
+      <div class="msgbox">
+        <div class="msgbox-head">
+          <span id="msgKind">Warm open, ends with a question to keep the thread alive</span>
+          <button class="msgcopy" id="msgCopy">Copy message</button>
+        </div>
+        <textarea class="msgtext" id="msgText" spellcheck="false"></textarea>
+        <div class="msghint">Edit anything here before you copy — your edits save with the quote.</div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="saved-wrap view" id="viewSaved">
+  <div class="stats">
+    <div class="stat"><div class="k">Quotes saved</div><div class="v" id="stCount">0</div></div>
+    <div class="stat"><div class="k">Total quoted</div><div class="v" id="stValue">$0</div></div>
+    <div class="stat"><div class="k">Average quote</div><div class="v" id="stAvg">$0</div></div>
+    <div class="stat"><div class="k">Recurring</div><div class="v" id="stRec">0</div></div>
+  </div>
+  <div class="qlist">
+    <div class="qlist-head">
+      <h2>Quote history</h2>
+      <div style="display:flex;gap:8px;align-items:center">
+        <input class="inp" id="qSearch" placeholder="Search by name…" style="width:200px;padding:9px 13px">
+        <button class="qbtn del" id="clearBtn">Clear all</button>
+      </div>
+    </div>
+    <div id="qrows"></div>
+  </div>
+</div>
+
+<div class="mobar">
+  <div class="amt"><small>Total</small><span id="mTotal">$0</span></div>
+  <button class="btn btn-p" id="saveBtn2" style="flex:none">Save quote</button>
+</div>
+
+<div class="scrim" id="scrim"></div>
+<div class="modal" id="locModal" role="dialog" aria-label="Choose service location">
+  <div class="modal-top">
+    <h3>Where's the job?</h3>
+    <p>Pick a service area or type a new one.</p>
+    <button class="modal-x" id="locX" aria-label="Close"><svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M18 6L6 18M6 6l12 12" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
+  </div>
+  <div class="modal-body">
+    <button class="geo" id="geoBtn">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M12 21s7-5.5 7-11a7 7 0 10-14 0c0 5.5 7 11 7 11z" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="10" r="2.5" stroke="currentColor" stroke-width="2"/></svg>
+      Use my current location
+    </button>
+    <input class="inp" id="locSearch" placeholder="Search or add a city…">
+    <div class="loc-list" id="locList"></div>
+  </div>
+</div>
+
+<div class="qmodal" id="qModal" role="dialog" aria-label="Saved quote">
+  <div class="qm-top">
+    <div class="who" id="qmWho">—</div>
+    <div class="meta" id="qmMeta">—</div>
+    <div class="amt" id="qmAmt">$0</div>
+    <button class="qm-x" id="qmX" aria-label="Close"><svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M18 6L6 18M6 6l12 12" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
+  </div>
+  <div class="qm-body">
+    <div class="qm-sec">Message to send</div>
+    <div class="msgtabs">
+      <button class="msgtab active" id="qmTabA">Option A · Asks questions</button>
+      <button class="msgtab" id="qmTabB">Option B · Direct</button>
+    </div>
+    <textarea class="msgtext" id="qmMsg" spellcheck="false" style="min-height:210px"></textarea>
+    <div class="qm-acts">
+      <button class="btn btn-p" id="qmCopy">Copy message</button>
+      <button class="btn btn-dark" id="qmLoad">Load into builder</button>
+    </div>
+
+    <div class="qm-sec">Quote details</div>
+    <div class="qm-grid" id="qmDetails"></div>
+
+    <div class="qm-sec">Customer</div>
+    <div class="qm-grid" id="qmCust"></div>
+
+    <div class="qm-acts">
+      <button class="btn btn-soft" id="qmDelete" style="color:#d64b41">Delete quote</button>
+    </div>
+  </div>
+</div>
+
+<aside class="drawer" id="drawer">
+  <h3>Pricing engine</h3>
+  <p class="sub">Set once. Every quote builds from these.</p>
+  <div class="dgrp">Base rates</div>
+  <div class="dset"><label>Base price</label><input class="inp" type="number" id="pBase" value="40"></div>
+  <div class="dset"><label>Per bedroom</label><input class="inp" type="number" id="pBed" value="18"></div>
+  <div class="dset"><label>Per full bathroom</label><input class="inp" type="number" id="pBath" value="24"></div>
+  <div class="dset"><label>Per half bath</label><input class="inp" type="number" id="pHalf" value="12"></div>
+  <div class="dset"><label>Per 500 sq ft over 1,000</label><input class="inp" type="number" id="pSq" value="12"></div>
+  <div class="dset"><label>Basement</label><input class="inp" type="number" id="pBasement" value="40"></div>
+  <div class="dset"><label>Hourly rate</label><input class="inp" type="number" id="pHourly" value="50"></div>
+  <div class="dgrp">Cost inputs (margin only)</div>
+  <div class="dset"><label>Cleaner pay per hour</label><input class="inp" type="number" id="cWage" value="20" step="0.5"></div>
+  <div class="dset"><label>Payroll burden % — 0 for 1099</label><input class="inp" type="number" id="cBurden" value="0"></div>
+  <div class="dset"><label>Supplies per job</label><input class="inp" type="number" id="cSup" value="8"></div>
+  <div class="dset"><label>Paid drive time (hours)</label><input class="inp" type="number" id="cDrive" value="0.4" step="0.1"></div>
+  <div class="dset"><label>Card processing %</label><input class="inp" type="number" id="cFees" value="3.2" step="0.1"></div>
+  <div id="warns"></div>
+  <button class="btn btn-p" id="setClose" style="margin-top:18px;width:100%">Done</button>
+</aside>
+
+<div class="toast" id="toast">Saved</div>
+
+<script type="module" src="/js/app.js"></script>
+</body>
+</html>
