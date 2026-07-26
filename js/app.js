@@ -66,9 +66,10 @@ const COUNTS = [
   { k: "half", n: "Half baths", s: "Toilet and sink", min: 0, max: 8, def: 0 },
 ];
 const BLANK = {
-  industry: "res",
-  svc: "standard",
-  freq: "once",
+  industry: null,
+  svc: null,
+  svcCustom: "",
+  freq: null,
   beds: 0,
   baths: 0,
   half: 0,
@@ -76,7 +77,7 @@ const BLANK = {
   basement: false,
   hours: 3,
   crew: 1,
-  access: "home",
+  access: null,
 };
 
 const PRICING_IDS = [
@@ -101,15 +102,44 @@ const $ = (id) => document.getElementById(id);
 const v = (id) => parseFloat($(id).value) || 0;
 const money = (n) => "$" + Math.round(n).toLocaleString();
 
+function resolveSvc(st = S) {
+  if (!st.svc) return null;
+  if (st.svc === "custom") {
+    const name = (st.svcCustom || "").trim() || "Custom service";
+    return { id: "custom", name, d: "", mult: 1.0, hourly: false, col: "pink" };
+  }
+  return SERVICES.find((s) => s.id === st.svc) || null;
+}
+
+function resolveFreq(st = S) {
+  if (!st.freq) return null;
+  return FREQ.find((f) => f.id === st.freq) || null;
+}
+
 function isEmpty() {
-  const svc = SERVICES.find((s) => s.id === S.svc);
+  const svc = resolveSvc();
+  if (!svc) return true;
   if (svc.hourly) return false;
   return S.beds === 0 && S.baths === 0 && S.half === 0 && !S.sqft && !S.basement && S.extras.size === 0;
 }
 
 function calc() {
-  const svc = SERVICES.find((s) => s.id === S.svc);
-  const fq = FREQ.find((f) => f.id === S.freq);
+  const svc = resolveSvc();
+  const fq = resolveFreq();
+  if (!svc || !fq) {
+    return {
+      sub: 0,
+      total: 0,
+      disc: 0,
+      hours: 0,
+      cleaner: 0,
+      profit: 0,
+      margin: 0,
+      svc,
+      fq,
+      empty: true,
+    };
+  }
   if (isEmpty()) {
     return { sub: 0, total: 0, disc: 0, hours: 0, cleaner: 0, profit: 0, margin: 0, svc, fq, empty: true };
   }
@@ -162,18 +192,19 @@ function calc() {
 function render() {
   const r = calc();
   const svc = r.svc;
-  $("scopeSec").style.display = svc.hourly ? "none" : "";
-  $("hourlySec").style.display = svc.hourly ? "" : "none";
+  $("scopeSec").style.display = svc && svc.hourly ? "none" : "";
+  $("hourlySec").style.display = svc && svc.hourly ? "" : "none";
 
+  const ind = S.industry ? INDUSTRY.find((i) => i.id === S.industry) : null;
   const rows = [
     ["Location", S.loc ? S.loc.n + ", " + S.loc.z : "—"],
-    ["Industry", INDUSTRY.find((i) => i.id === S.industry).name],
-    ["Service", svc.name],
+    ["Industry", ind ? ind.name : "—"],
+    ["Service", svc ? svc.name : "—"],
   ];
-  if (!svc.hourly) rows.push(["Frequency", r.fq.name]);
-  if (svc.hourly) {
+  if (svc && !svc.hourly && r.fq) rows.push(["Frequency", r.fq.name]);
+  if (svc && svc.hourly) {
     rows.push(["Hours", S.hours], ["Cleaners", S.crew]);
-  } else {
+  } else if (svc) {
     rows.push(
       ["Bedrooms", S.beds],
       ["Bathrooms", S.baths],
@@ -191,7 +222,7 @@ function render() {
       '<div class="sum-div"></div>' +
       ex.map((e) => `<div class="sum-row item"><span class="k">${e.name}</span><span class="v">+${money(e.p)}</span></div>`).join("");
   }
-  if (r.disc) {
+  if (r.disc && r.fq) {
     h +=
       '<div class="sum-div"></div>' +
       `<div class="sum-row sub"><span class="k">Subtotal</span><span class="v">${money(r.sub)}</span></div>` +
@@ -203,8 +234,10 @@ function render() {
   $("mTotal").textContent = money(r.total);
   $("was").textContent = r.disc ? money(r.sub) : "";
   $("per").textContent = r.empty
-    ? "Add home details to price it"
-    : svc.hourly
+    ? svc
+      ? "Add home details to price it"
+      : "Choose service and frequency to price"
+    : svc && svc.hourly
       ? "Flat, billed hourly"
       : r.disc
         ? "Per visit"
@@ -218,7 +251,8 @@ function render() {
 
   if (document.activeElement !== $("sqNum")) $("sqNum").value = S.sqft ? S.sqft : "";
   $("sqft").value = S.sqft ? Math.min(7000, Math.max(400, S.sqft)) : 400;
-  $("basement").setAttribute("aria-pressed", S.basement);
+  paintExtras();
+  paintChoiceTiles();
   COUNTS.forEach((c) => {
     const el = $("v_" + c.k);
     if (el) el.textContent = S[c.k];
@@ -244,39 +278,130 @@ function render() {
   }
   $("warns").innerHTML = w;
   refreshMsg();
+  if (layoutMode === "cards") updateCardStep(cardStep);
 }
 
-function tiles(el, items, cur, cb) {
-  $(el).innerHTML = items
+function paintIndustry() {
+  $("industry").innerHTML = INDUSTRY.map(
+    (i) =>
+      `<button type="button" class="tile" style="${cvars(i.col)}" data-id="${i.id}" aria-pressed="${S.industry === i.id}">
+       <span class="t">${i.name}</span><span class="d">${i.d}</span></button>`
+  ).join("");
+}
+
+function paintService() {
+  const items = [
+    ...SERVICES,
+    { id: "custom", name: "Custom", d: "Type your own service", col: "coral" },
+  ];
+  $("service").innerHTML = items
     .map(
       (i) =>
-        `<button class="tile" style="${cvars(i.col)}" data-id="${i.id}" aria-pressed="${i.id === cur}">
+        `<button type="button" class="tile" style="${cvars(i.col)}" data-id="${i.id}" aria-pressed="${S.svc === i.id}">
        <span class="t">${i.name}</span><span class="d">${i.d}</span></button>`
     )
     .join("");
-  $(el).onclick = (e) => {
-    const b = e.target.closest(".tile");
-    if (!b) return;
-    $(el).querySelectorAll(".tile").forEach((x) => x.setAttribute("aria-pressed", x === b));
-    cb(b.dataset.id);
-    render();
-  };
+  const customEl = $("svcCustom");
+  if (customEl) {
+    const show = S.svc === "custom";
+    customEl.hidden = !show;
+    if (show && document.activeElement !== customEl) customEl.value = S.svcCustom || "";
+  }
 }
 
-tiles("industry", INDUSTRY, S.industry, (id) => (S.industry = id));
-tiles("service", SERVICES, S.svc, (id) => (S.svc = id));
-tiles("access", ACCESS, S.access, (id) => (S.access = id));
-
-$("freq").innerHTML = FREQ.map(
-  (f) =>
-    `<button class="pill" style="${cvars(f.col)}" data-id="${f.id}" aria-pressed="${f.id === S.freq}">
+function paintFreq() {
+  $("freq").innerHTML = FREQ.map(
+    (f) =>
+      `<button type="button" class="pill" style="${cvars(f.col)}" data-id="${f.id}" aria-pressed="${S.freq === f.id}">
      ${f.name}${f.disc ? `<span class="off">−${Math.round(f.disc * 100)}%</span>` : ""}</button>`
-).join("");
+  ).join("");
+}
+
+function paintAccess() {
+  $("access").innerHTML = ACCESS.map(
+    (i) =>
+      `<button type="button" class="tile" style="${cvars(i.col)}" data-id="${i.id}" aria-pressed="${S.access === i.id}">
+       <span class="t">${i.name}</span><span class="d">${i.d}</span></button>`
+  ).join("");
+}
+
+function paintExtras() {
+  const noneOn = S.extras.size === 0 && !S.basement;
+  let h = `<button type="button" class="ex ex-none" id="extrasNone" aria-pressed="${noneOn}">None selected</button>`;
+  h += `<button type="button" class="ex" data-id="basement" aria-pressed="${S.basement}">Basement<span class="p">+$40</span></button>`;
+  h += EXTRAS.map(
+    (e) =>
+      `<button type="button" class="ex" data-id="${e.id}" aria-pressed="${S.extras.has(e.id)}">${e.name}<span class="p">+$${e.p}</span></button>`
+  ).join("");
+  $("extras").innerHTML = h;
+}
+
+function paintChoiceTiles() {
+  paintIndustry();
+  paintService();
+  paintFreq();
+  paintAccess();
+}
+
+function toggleField(cur, id) {
+  return cur === id ? null : id;
+}
+
+$("industry").onclick = (e) => {
+  const b = e.target.closest(".tile");
+  if (!b) return;
+  S.industry = toggleField(S.industry, b.dataset.id);
+  paintIndustry();
+  render();
+};
+
+$("service").onclick = (e) => {
+  const b = e.target.closest(".tile");
+  if (!b) return;
+  S.svc = toggleField(S.svc, b.dataset.id);
+  if (S.svc !== "custom") S.svcCustom = "";
+  paintService();
+  render();
+};
+
+$("svcCustom")?.addEventListener("input", (e) => {
+  S.svcCustom = e.target.value;
+  if (!msgEdited) refreshMsg();
+});
+
 $("freq").onclick = (e) => {
   const b = e.target.closest(".pill");
   if (!b) return;
-  S.freq = b.dataset.id;
-  $("freq").querySelectorAll(".pill").forEach((x) => x.setAttribute("aria-pressed", x === b));
+  S.freq = toggleField(S.freq, b.dataset.id);
+  paintFreq();
+  render();
+};
+
+$("access").onclick = (e) => {
+  const b = e.target.closest(".tile");
+  if (!b) return;
+  S.access = toggleField(S.access, b.dataset.id);
+  paintAccess();
+  render();
+};
+
+$("extras").onclick = (e) => {
+  const noneBtn = e.target.closest("#extrasNone");
+  if (noneBtn) {
+    S.extras.clear();
+    S.basement = false;
+    render();
+    return;
+  }
+  const b = e.target.closest(".ex");
+  if (!b || b.id === "extrasNone") return;
+  if (b.dataset.id === "basement") {
+    S.basement = !S.basement;
+    render();
+    return;
+  }
+  const on = S.extras.has(b.dataset.id);
+  on ? S.extras.delete(b.dataset.id) : S.extras.add(b.dataset.id);
   render();
 };
 
@@ -285,23 +410,6 @@ $("counts").innerHTML = COUNTS.map(
     `<div class="count"><div class="n">${c.n}${c.s ? `<span>${c.s}</span>` : ""}</div>
    <div class="stp"><button data-k="${c.k}" data-d="-1">−</button><span class="v" id="v_${c.k}">${c.def}</span><button data-k="${c.k}" data-d="1">+</button></div></div>`
 ).join("");
-
-$("extras").innerHTML = EXTRAS.map(
-  (e) =>
-    `<button class="ex" data-id="${e.id}" aria-pressed="false">${e.name}<span class="p">+$${e.p}</span></button>`
-).join("");
-$("extras").onclick = (e) => {
-  const b = e.target.closest(".ex");
-  if (!b) return;
-  const on = b.getAttribute("aria-pressed") === "true";
-  b.setAttribute("aria-pressed", !on);
-  on ? S.extras.delete(b.dataset.id) : S.extras.add(b.dataset.id);
-  render();
-};
-$("basement").onclick = () => {
-  S.basement = !S.basement;
-  render();
-};
 
 document.addEventListener("click", (e) => {
   const b = e.target.closest(".stp button");
@@ -458,12 +566,174 @@ document.addEventListener("keydown", (e) => {
 });
 $("mineBtn").onclick = () => {
   const on = $("mine").classList.toggle("on");
-  $("mineBtn").textContent = on ? "Hide my numbers" : "Show my numbers";
+  $("mineBtn").setAttribute("aria-expanded", on ? "true" : "false");
+  const lab = $("mineBtn").querySelector(".mine-toggle-label");
+  if (lab) lab.textContent = on ? "Hide my numbers" : "Show my numbers";
 };
 
+const LOGO_KEY = "reef:logo";
+const LAYOUT_KEY = "reef:layout";
+const STEP_KEY = "reef:cardStep";
+const CARD_STEPS = 9;
+let layoutMode = localStorage.getItem(LAYOUT_KEY) || "scroll";
+let cardStep = Math.min(CARD_STEPS - 1, Math.max(0, parseInt(localStorage.getItem(STEP_KEY) || "0", 10) || 0));
+
+function applyLogo(src) {
+  document.querySelectorAll("[data-brand=logo]").forEach((el) => {
+    el.src = src;
+  });
+  const icon = document.querySelector('link[rel="icon"]');
+  if (icon) icon.href = src;
+}
+function loadStoredLogo() {
+  const stored = localStorage.getItem(LOGO_KEY);
+  if (stored) applyLogo(stored);
+}
+$("logoUpload")?.addEventListener("change", (e) => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    localStorage.setItem(LOGO_KEY, reader.result);
+    applyLogo(reader.result);
+    toast("Logo updated");
+  };
+  reader.readAsDataURL(file);
+});
+
+function setSyncStatus(synced, error) {
+  const el = $("syncLine");
+  if (!el) return;
+  if (synced) {
+    el.textContent = "Backed up to Supabase — quotes are stored in the cloud.";
+    el.className = "sync-line ok";
+  } else {
+    el.textContent = error
+      ? `On this device only (${error}). Add Supabase env vars and restart netlify dev to sync.`
+      : "On this device only — connect Supabase to back up quotes.";
+    el.className = "sync-line warn";
+  }
+}
+
+function renderCardProgress() {
+  const bar = $("cardProgress");
+  if (!bar) return;
+  bar.innerHTML = Array.from({ length: CARD_STEPS }, (_, i) => {
+    const cls = i < cardStep ? "dot done" : i === cardStep ? "dot on" : "dot";
+    return `<span class="${cls}" data-jump="${i}" title="Step ${i + 1}"></span>`;
+  }).join("");
+  bar.onclick = (e) => {
+    const d = e.target.closest("[data-jump]");
+    if (!d) return;
+    const target = +d.dataset.jump;
+    if (target > cardStep) {
+      for (let s = cardStep; s < target; s++) {
+        const check = validateCardStep(s);
+        if (!check.ok) {
+          showStepHint(check.msg);
+          toast(check.msg);
+          updateCardStep(s);
+          return;
+        }
+      }
+    }
+    updateCardStep(target);
+  };
+}
+
+function validateCardStep(step) {
+  switch (step) {
+    case 0:
+      return { ok: true };
+    case 1:
+      if (!S.industry) return { ok: false, msg: "Choose Residential or Commercial to continue." };
+      return { ok: true };
+    case 2:
+      if (!S.svc) return { ok: false, msg: "Choose a service, or pick Custom and describe it." };
+      if (S.svc === "custom" && !(S.svcCustom || "").trim()) {
+        return { ok: false, msg: "Enter what the custom service includes." };
+      }
+      return { ok: true };
+    case 3:
+      if (!S.freq) return { ok: false, msg: "Choose a frequency — one-time, weekly, every 2 weeks, or monthly." };
+      return { ok: true };
+    case 4:
+    case 5:
+      return { ok: true };
+    case 6:
+      if (!$("fname").value.trim()) return { ok: false, msg: "Enter the customer's first name to continue." };
+      return { ok: true };
+    default:
+      return { ok: true };
+  }
+}
+
+function showStepHint(msg) {
+  const el = $("stepHint");
+  if (!el) return;
+  if (msg) {
+    el.textContent = msg;
+    el.hidden = false;
+  } else {
+    el.textContent = "";
+    el.hidden = true;
+  }
+}
+
+function updateCardStep(n) {
+  cardStep = Math.max(0, Math.min(CARD_STEPS - 1, n));
+  localStorage.setItem(STEP_KEY, String(cardStep));
+  const svc = resolveSvc();
+  document.querySelectorAll(".bstep").forEach((el) => {
+    const step = parseInt(el.dataset.step, 10);
+    let show = step === cardStep;
+    if (step === 4) {
+      show = cardStep === 4 && (svc && svc.hourly ? el.id === "hourlySec" : el.id === "scopeSec");
+    }
+    el.classList.toggle("card-on", show && layoutMode === "cards");
+  });
+  if ($("stepIndicator")) $("stepIndicator").textContent = `Step ${cardStep + 1} of ${CARD_STEPS}`;
+  if ($("stepBack")) $("stepBack").disabled = cardStep === 0;
+  if ($("stepNext")) $("stepNext").textContent = cardStep >= CARD_STEPS - 1 ? "Finish" : "Next step";
+  showStepHint("");
+  renderCardProgress();
+}
+
+function setLayout(mode) {
+  layoutMode = mode;
+  localStorage.setItem(LAYOUT_KEY, mode);
+  const main = $("mainBuild");
+  if (main) main.classList.toggle("cards-mode", mode === "cards");
+  if ($("stepNav")) $("stepNav").hidden = mode !== "cards";
+  if ($("cardProgress")) $("cardProgress").hidden = mode !== "cards";
+  $("layoutScroll")?.classList.toggle("active", mode === "scroll");
+  $("layoutCards")?.classList.toggle("active", mode === "cards");
+  if (mode === "cards") updateCardStep(cardStep);
+  else document.querySelectorAll(".bstep").forEach((el) => el.classList.remove("card-on"));
+}
+$("layoutScroll")?.addEventListener("click", () => setLayout("scroll"));
+$("layoutCards")?.addEventListener("click", () => setLayout("cards"));
+$("stepBack")?.addEventListener("click", () => updateCardStep(cardStep - 1));
+$("stepNext")?.addEventListener("click", () => {
+  if (cardStep >= CARD_STEPS - 1) {
+    toast("Last step — save when you're ready");
+    return;
+  }
+  const check = validateCardStep(cardStep);
+  if (!check.ok) {
+    showStepHint(check.msg);
+    toast(check.msg);
+    return;
+  }
+  updateCardStep(cardStep + 1);
+});
+
 function quoteFacts(st) {
-  const svc = SERVICES.find((s) => s.id === st.svc) || SERVICES[0];
-  const fq = FREQ.find((f) => f.id === st.freq) || FREQ[0];
+  const svc = resolveSvc(st);
+  const fq = resolveFreq(st) || FREQ[0];
+  if (!svc) {
+    return { svc: null, fq, ex: [], disc: 0, total: 0, subR: 0, scope: "" };
+  }
   const exSet = st.extras instanceof Set ? st.extras : new Set(st.extras || []);
   const ex = EXTRAS.filter((e) => exSet.has(e.id)).map((e) => e.name);
   const disc = svc.hourly ? 0 : fq.disc;
@@ -496,6 +766,8 @@ function svcSpecificLine(id) {
     return `We'll get the whole place move-in ready — inside every cabinet, drawer and appliance, so it's genuinely clean before your furniture arrives.`;
   if (id === "hourly")
     return `We'll work straight through your list for the booked time, hitting whatever matters most to you first.`;
+  if (id === "custom")
+    return `We'll tailor the visit to exactly what you described — same flat price, supplies included, and before-and-after photos when we're done.`;
   return `We'll cover the full home — kitchen and bathrooms scrubbed, floors vacuumed and mopped, dusting, surfaces and mirrors, beds made and trash out.`;
 }
 
@@ -511,6 +783,7 @@ function svcQuestions(id) {
 function buildMessage(st, cust, variant) {
   variant = variant || "a";
   const f = quoteFacts(st);
+  if (!f.svc) return "Finish the quote (service and frequency) and your message will appear here.";
   const fn = ((cust && cust.fname) || "").trim();
   const hi = fn ? `Hi ${fn}! ` : "Hi! ";
   const price = `$${f.total.toLocaleString()}`;
@@ -572,10 +845,16 @@ function setVariant(v) {
 $("mtA").onclick = () => setVariant("a");
 $("mtB").onclick = () => setVariant("b");
 
+["fname", "lname", "email", "phone", "addr", "apt"].forEach((id) => {
+  $(id).addEventListener("input", () => {
+    if (!msgEdited) refreshMsg();
+  });
+});
+
 $("pbParse").onclick = () => {
   const raw = $("pbText").value.trim();
   if (!raw) {
-    $("pbResult").textContent = "Paste the request first.";
+    $("pbResult").textContent = "Paste the customer's message first.";
     $("pbResult").className = "pb-result warn";
     return;
   }
@@ -586,12 +865,13 @@ $("pbParse").onclick = () => {
   if (found.length) {
     $("pbResult").textContent = "Filled: " + found.join(", ") + ".";
     $("pbResult").className = "pb-result";
-    toast("Request read — " + found.length + " details filled");
+    toast("Message read — " + found.length + " details filled");
+    if (layoutMode === "cards") updateCardStep(1);
   } else {
     $("pbResult").textContent = "Couldn't find clear details — set them manually below.";
     $("pbResult").className = "pb-result warn";
   }
-  document.getElementById("service").scrollIntoView({ behavior: "smooth", block: "center" });
+  if (layoutMode !== "cards") document.getElementById("service").scrollIntoView({ behavior: "smooth", block: "center" });
 };
 $("pbClear").onclick = () => {
   $("pbText").value = "";
@@ -624,27 +904,31 @@ $("msgCopy").onclick = () => copyText($("msgText").value, $("msgCopy"));
 
 async function saveQuote() {
   const r = calc();
+  const cust = curCust();
   const quote = {
     id: Date.now(),
     created_at: new Date().toISOString(),
     when: new Date().toLocaleDateString(undefined, { month: "short", day: "numeric" }),
-    name: [$("fname").value.trim(), $("lname").value.trim()].filter(Boolean).join(" ") || "No name",
+    name: [cust.fname.trim(), cust.lname.trim()].filter(Boolean).join(" ") || "No name",
     total: r.total,
     state: { ...S, extras: [...S.extras] },
-    cust: curCust(),
+    cust,
     msg: $("msgText").value,
+    msgs: { a: buildMessage(S, cust, "a"), b: buildMessage(S, cust, "b") },
     variant: msgVariant,
-    label: r.svc.name + (r.disc ? " · " + r.fq.name : ""),
+    label: (r.svc ? r.svc.name : "Quote") + (r.disc && r.fq ? " · " + r.fq.name : ""),
   };
   quotes.unshift(quote);
   if (quotes.length > 60) quotes.length = 60;
   try {
-    await Store.saveQuotes(quotes);
+    await Store.upsertQuote(quote, quotes);
+    setSyncStatus(true);
     renderHist();
-    toast("Quote saved");
-  } catch {
-    toast("Saved locally — server sync failed");
+    toast("Quote saved to Supabase");
+  } catch (e) {
+    setSyncStatus(false, e.message);
     renderHist();
+    toast("Saved on this device — cloud sync failed");
   }
 }
 $("saveBtn").onclick = saveQuote;
@@ -684,7 +968,15 @@ function renderHist() {
         s.svc === "hourly"
           ? `${s.hours}h × ${s.crew}`
           : `${s.beds || 0} bd · ${s.baths || 0} ba${s.half ? " · " + s.half + " half" : ""}${s.sqft ? " · " + (+s.sqft).toLocaleString() + " sqft" : ""}`;
+      const initials = (q.name || "?")
+        .split(/\s+/)
+        .filter(Boolean)
+        .map((w) => w[0])
+        .join("")
+        .slice(0, 2)
+        .toUpperCase();
       return `<div class="qrow" data-open="${q.id}" style="cursor:pointer">
+      <div class="qavatar" aria-hidden="true">${initials}</div>
       <div>
         <div class="who">${q.name}</div>
         <div class="meta">
@@ -710,6 +1002,7 @@ function renderHist() {
 function loadQuote(q) {
   Object.assign(S, q.state);
   S.extras = new Set(q.state.extras || []);
+  if (S.svcCustom == null) S.svcCustom = q.state.svcCustom || "";
   ["fname", "lname", "email", "phone", "addr", "apt", "notes", "special"].forEach(
     (k) => ($(k).value = (q.cust && q.cust[k]) || "")
   );
@@ -720,6 +1013,7 @@ function loadQuote(q) {
   msgEdited = !!q.msg;
   syncUI();
   if (q.msg) $("msgText").value = q.msg;
+  else if (q.msgs?.[msgVariant]) $("msgText").value = q.msgs[msgVariant];
   showView("build");
   toast("Quote loaded");
 }
@@ -730,7 +1024,9 @@ function qmSetVariant(v) {
   qmVariant = v;
   $("qmTabA").classList.toggle("active", v === "a");
   $("qmTabB").classList.toggle("active", v === "b");
-  if (qmCurrent) $("qmMsg").value = buildMessage(qmCurrent.state || {}, qmCurrent.cust || {}, v);
+  if (!qmCurrent) return;
+  const stored = qmCurrent.msgs?.[v];
+  $("qmMsg").value = stored || qmCurrent.msg || buildMessage(qmCurrent.state || {}, qmCurrent.cust || {}, v);
 }
 $("qmTabA").onclick = () => qmSetVariant("a");
 $("qmTabB").onclick = () => qmSetVariant("b");
@@ -738,14 +1034,17 @@ $("qmTabB").onclick = () => qmSetVariant("b");
 function openQuote(q) {
   qmCurrent = q;
   const s = q.state || {};
-  const svc = SERVICES.find((x) => x.id === s.svc) || SERVICES[0];
+  const svc = resolveSvc(s) || { name: "—", id: "", hourly: false };
   $("qmWho").textContent = q.name;
   $("qmMeta").textContent = `${q.label || ""} · ${q.when}`;
   $("qmAmt").textContent = money(q.total);
   qmVariant = q.variant || "a";
   $("qmTabA").classList.toggle("active", qmVariant === "a");
   $("qmTabB").classList.toggle("active", qmVariant === "b");
-  $("qmMsg").value = q.msg || buildMessage(s, q.cust || {}, qmVariant);
+  $("qmMsg").value =
+    q.msg ||
+    q.msgs?.[qmVariant] ||
+    buildMessage(s, q.cust || {}, qmVariant);
 
   const scope = svc.hourly
     ? `${s.hours} hours · ${s.crew} cleaner${s.crew > 1 ? "s" : ""}`
@@ -804,7 +1103,12 @@ $("qmDelete").onclick = async () => {
   if (!qmCurrent) return;
   const id = qmCurrent.id;
   quotes = quotes.filter((x) => x.id != id);
-  await Store.deleteQuote(id, quotes);
+  try {
+    await Store.deleteQuote(id, quotes);
+    setSyncStatus(true);
+  } catch (e) {
+    setSyncStatus(false, e.message);
+  }
   closeQuote();
   renderHist();
   toast("Quote deleted");
@@ -816,7 +1120,12 @@ $("qrows").onclick = async (e) => {
     const q = quotes.find((x) => x.id == del.dataset.id);
     if (q) {
       quotes = quotes.filter((x) => x.id != q.id);
-      await Store.deleteQuote(q.id, quotes);
+      try {
+        await Store.deleteQuote(q.id, quotes);
+        setSyncStatus(true);
+      } catch (err) {
+        setSyncStatus(false, err.message);
+      }
       renderHist();
       toast("Quote deleted");
     }
@@ -831,33 +1140,49 @@ $("qrows").onclick = async (e) => {
 $("qSearch").oninput = renderHist;
 $("clearBtn").onclick = async () => {
   quotes = [];
-  await Store.clearQuotes();
+  try {
+    await Store.clearQuotes();
+    setSyncStatus(true);
+  } catch (e) {
+    setSyncStatus(false, e.message);
+  }
   renderHist();
   toast("History cleared");
 };
-$("newBtn").onclick = () => {
-  Object.assign(S, BLANK);
+function resetQuote() {
+  const loc = S.loc;
+  Object.assign(S, { ...BLANK, loc });
   S.extras = new Set();
+  $("pbText").value = "";
+  $("pbResult").textContent = "";
   ["fname", "lname", "email", "phone", "addr", "apt", "notes", "special"].forEach((k) => ($(k).value = ""));
   msgEdited = false;
   setVariant("a");
-  syncUI();
-  toast("New quote");
-};
+  cardStep = 0;
+  localStorage.setItem(STEP_KEY, "0");
+  if (layoutMode === "cards") updateCardStep(0);
+  paintChoiceTiles();
+  paintExtras();
+  render();
+  toast("Builder reset");
+}
+$("newBtn").onclick = resetQuote;
+$("resetBtn")?.addEventListener("click", resetQuote);
 
 function syncUI() {
-  $("industry").querySelectorAll(".tile").forEach((t) => t.setAttribute("aria-pressed", t.dataset.id === S.industry));
-  $("service").querySelectorAll(".tile").forEach((t) => t.setAttribute("aria-pressed", t.dataset.id === S.svc));
-  $("access").querySelectorAll(".tile").forEach((t) => t.setAttribute("aria-pressed", t.dataset.id === S.access));
-  $("freq").querySelectorAll(".pill").forEach((p) => p.setAttribute("aria-pressed", p.dataset.id === S.freq));
-  $("extras").querySelectorAll(".ex").forEach((x) => x.setAttribute("aria-pressed", S.extras.has(x.dataset.id)));
+  paintChoiceTiles();
+  paintExtras();
   render();
 }
 
 (async () => {
+  loadStoredLogo();
   const pricing = await Store.loadPricing();
   applyPricing(pricing);
-  quotes = await Store.loadQuotes();
+  const loadResult = await Store.loadQuotes();
+  quotes = loadResult.quotes;
+  setSyncStatus(loadResult.synced, loadResult.error);
+  setLayout(layoutMode);
   renderHist();
   render();
   detect(false);

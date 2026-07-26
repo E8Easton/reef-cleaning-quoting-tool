@@ -31,7 +31,7 @@
 
   <aside class="side">
     <div class="side-head">
-      <div class="logo"><img src="/assets/logo.png" alt="Reef Cleaning" width="46" height="46" decoding="async"></div>
+      <div class="logo"><img src="/assets/logo.png" data-brand="logo" alt="Reef Cleaning" width="46" height="46" decoding="async"></div>
       <div><h1>Reef Cleaning</h1><p>Quote builder</p></div>
     </div>
 
@@ -44,7 +44,10 @@
       <div class="per" id="per"></div>
     </div>
 
-    <button class="linkbtn" id="mineBtn">Show my numbers</button>
+    <button class="mine-toggle" id="mineBtn" type="button" aria-expanded="false">
+      <span class="mine-toggle-icon" aria-hidden="true">◆</span>
+      <span class="mine-toggle-label">Show my numbers</span>
+    </button>
     <div class="mine" id="mine">
       <div><div class="k">Cleaner</div><div class="v" id="mPay">$0</div></div>
       <div><div class="k">You keep</div><div class="v" id="mProfit">$0</div></div>
@@ -55,39 +58,52 @@
     <div class="side-actions">
       <button class="btn btn-p" id="saveBtn">Save quote</button>
       <button class="btn btn-g" id="newBtn">New quote</button>
+      <button class="btn btn-g" id="resetBtn" type="button">Reset builder</button>
     </div>
 
   </aside>
 
-  <main class="main">
+  <main class="main" id="mainBuild">
     <div class="main-head">
       <div><h2>Build a quote</h2><p>Same flow the client sees. Price updates as you go.</p></div>
+      <div class="head-actions">
+      <div class="layout-toggle" role="group" aria-label="Builder layout">
+        <button type="button" class="layout-btn active" id="layoutScroll" data-layout="scroll">Full view</button>
+        <button type="button" class="layout-btn" id="layoutCards" data-layout="cards">Step cards</button>
+      </div>
       <button class="iconb" id="setBtn" aria-label="Pricing settings">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="2"/><path d="M19.4 15a1.6 1.6 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.6 1.6 0 00-2.8 1.1V21a2 2 0 11-4 0v-.1A1.6 1.6 0 006.3 19.7l-.1.1a2 2 0 11-2.8-2.8l.1-.1A1.6 1.6 0 003.1 14H3a2 2 0 110-4h.1a1.6 1.6 0 001.2-2.7l-.1-.1a2 2 0 112.8-2.8l.1.1A1.6 1.6 0 0010 3.1V3a2 2 0 114 0v.1a1.6 1.6 0 002.7 1.2l.1-.1a2 2 0 112.8 2.8l-.1.1a1.6 1.6 0 001.1 2.7H21a2 2 0 110 4h-.1a1.6 1.6 0 00-1.5 1z" stroke="currentColor" stroke-width="1.6"/></svg>
       </button>
+      </div>
     </div>
 
-    <section class="parsebox">
+    <div class="card-progress" id="cardProgress" hidden></div>
+
+    <section class="parsebox bstep" data-step="0">
       <div class="pb-head">
         <div>
-          <div class="pb-title">Paste a Thumbtack request</div>
-          <div class="pb-sub">Copy the customer's message, drop it here, and I'll fill in what I can find.</div>
+          <div class="pb-title">Copy the customer's message</div>
+          <div class="pb-sub">Drop their text here. We'll fill steps 1–4, square footage, basement, and extras — only what we can clearly read.</div>
         </div>
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2" stroke="currentColor" stroke-width="1.8"/><rect x="9" y="3" width="6" height="4" rx="1" stroke="currentColor" stroke-width="1.8"/></svg>
       </div>
       <textarea class="pb-text" id="pbText" spellcheck="false" placeholder="Example: 3 bedrooms • 2 bathrooms • Deep cleaning • 1,800 sq ft • Fridge and oven cleaning • Pets in home • Just once"></textarea>
       <div class="pb-actions">
-        <button class="btn btn-p" id="pbParse" style="padding:11px 18px">Read it &amp; fill in</button>
+        <button class="btn btn-p" id="pbParse" style="padding:11px 18px">Fill in what you can</button>
         <button class="btn btn-g" id="pbClear" style="padding:11px 18px;color:var(--ink);background:var(--soft);border:1px solid var(--line)">Clear</button>
         <span class="pb-result" id="pbResult"></span>
       </div>
     </section>
 
-    <section><div class="slabel"><span class="num">1</span> Industry</div><div class="tiles" id="industry"></div></section>
-    <section><div class="slabel"><span class="num">2</span> Service</div><div class="tiles" id="service"></div></section>
-    <section><div class="slabel"><span class="num">3</span> Frequency</div><div class="pills" id="freq"></div></section>
+    <section class="bstep" data-step="1"><div class="slabel"><span class="num">1</span> Industry</div><div class="tiles" id="industry"></div></section>
+    <section class="bstep" data-step="2">
+      <div class="slabel"><span class="num">2</span> Service</div>
+      <div class="tiles" id="service"></div>
+      <input class="inp custom-svc" id="svcCustom" type="text" placeholder="Describe the custom service…" hidden>
+    </section>
+    <section class="bstep" data-step="3"><div class="slabel"><span class="num">3</span> Frequency</div><div class="pills" id="freq"></div></section>
 
-    <section id="scopeSec">
+    <section class="bstep" data-step="4" id="scopeSec">
       <div class="slabel"><span class="num">4</span> What needs cleaned</div>
       <div class="counts" id="counts"></div>
       <div class="sq" style="margin-top:10px">
@@ -98,12 +114,9 @@
         <input type="range" id="sqft" min="400" max="7000" step="100" value="1600">
         <div class="sq-ends"><span>400</span><span>7,000 — type above for more</span></div>
       </div>
-      <div class="extras" style="margin-top:10px">
-        <button class="ex" id="basement" aria-pressed="false">Basement<span class="p">+$40</span></button>
-      </div>
     </section>
 
-    <section id="hourlySec" style="display:none">
+    <section class="bstep" data-step="4" id="hourlySec" style="display:none">
       <div class="slabel"><span class="num">4</span> Hours</div>
       <div class="counts">
         <div class="count"><div class="n">Hours booked<span>Billed at the hourly rate</span></div>
@@ -113,9 +126,12 @@
       </div>
     </section>
 
-    <section><div class="slabel"><span class="num">5</span> Extras</div><div class="extras" id="extras"></div></section>
+    <section class="bstep" data-step="5">
+      <div class="slabel"><span class="num">5</span> Extras</div>
+      <div class="extras" id="extras"></div>
+    </section>
 
-    <section>
+    <section class="bstep" data-step="6">
       <div class="slabel"><span class="num">6</span> Customer details</div>
       <div class="grid2">
         <input class="inp" id="fname" placeholder="First name">
@@ -129,14 +145,14 @@
       </div>
     </section>
 
-    <section>
+    <section class="bstep" data-step="7">
       <div class="slabel"><span class="num">7</span> Access &amp; notes</div>
       <div class="tiles" id="access"></div>
       <textarea class="inp" id="notes" style="margin-top:10px" placeholder="Notes for the provider — pets, problem areas, products to use, parking, anything they need to know"></textarea>
       <textarea class="inp" id="special" style="margin-top:8px" placeholder="Special instructions from the client"></textarea>
     </section>
 
-    <section>
+    <section class="bstep" data-step="8">
       <div class="slabel"><span class="num">8</span> Message to send</div>
       <div class="msgtabs">
         <button class="msgtab active" id="mtA" data-m="a">Option A · Asks questions</button>
@@ -151,6 +167,15 @@
         <div class="msghint">Edit anything here before you copy — your edits save with the quote.</div>
       </div>
     </section>
+
+    <div class="step-nav" id="stepNav" hidden>
+      <button type="button" class="btn btn-g step-back" id="stepBack">Back</button>
+      <div class="step-nav-mid">
+        <span class="step-indicator" id="stepIndicator">Step 1 of 9</span>
+        <p class="step-hint" id="stepHint" hidden></p>
+      </div>
+      <button type="button" class="btn btn-p step-next" id="stepNext">Next step</button>
+    </div>
   </main>
 </div>
 
@@ -163,7 +188,10 @@
   </div>
   <div class="qlist">
     <div class="qlist-head">
-      <h2>Quote history</h2>
+      <div>
+        <h2>Quote history</h2>
+        <p class="sync-line" id="syncLine">Syncing with Supabase…</p>
+      </div>
       <div style="display:flex;gap:8px;align-items:center">
         <input class="inp" id="qSearch" placeholder="Search by name…" style="width:200px;padding:9px 13px">
         <button class="qbtn del" id="clearBtn">Clear all</button>
@@ -244,6 +272,12 @@
   <div class="dset"><label>Paid drive time (hours)</label><input class="inp" type="number" id="cDrive" value="0.4" step="0.1"></div>
   <div class="dset"><label>Card processing %</label><input class="inp" type="number" id="cFees" value="3.2" step="0.1"></div>
   <div id="warns"></div>
+  <div class="dgrp">Brand</div>
+  <div class="dset">
+    <label>Company logo</label>
+    <p class="logo-hint">Uses <code>/assets/logo.png</code> by default. Upload here to override on this device.</p>
+    <input class="inp" type="file" id="logoUpload" accept="image/png,image/jpeg,image/webp">
+  </div>
   <button class="btn btn-p" id="setClose" style="margin-top:18px;width:100%">Done</button>
 </aside>
 

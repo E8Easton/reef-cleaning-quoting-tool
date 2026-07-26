@@ -5,7 +5,7 @@ const PRICING_KEY = "reef:pricing";
 
 async function apiFetch(path, opts = {}) {
   const base = apiBase();
-  if (!base) return null;
+  if (!base) throw new Error("API unavailable");
   const res = await fetch(`${base}${path}`, {
     headers: { "Content-Type": "application/json", ...opts.headers },
     ...opts,
@@ -17,65 +17,54 @@ async function apiFetch(path, opts = {}) {
   return res.json();
 }
 
+function readLocalQuotes() {
+  try {
+    const ls = localStorage.getItem(QUOTES_KEY);
+    if (ls) return JSON.parse(ls);
+  } catch (_) {}
+  return [];
+}
+
 export const Store = {
   async loadQuotes() {
+    const local = readLocalQuotes();
     try {
       const data = await apiFetch("/quotes");
       if (data?.quotes) {
         localStorage.setItem(QUOTES_KEY, JSON.stringify(data.quotes));
-        return data.quotes;
+        return { quotes: data.quotes, synced: true };
       }
     } catch (e) {
       console.warn("Remote quotes unavailable, using local cache", e);
+      return { quotes: local, synced: false, error: e.message };
     }
-    try {
-      const ls = localStorage.getItem(QUOTES_KEY);
-      if (ls) return JSON.parse(ls);
-    } catch (_) {}
-    return [];
+    return { quotes: local, synced: false };
   },
 
   async saveQuotes(quotes) {
     localStorage.setItem(QUOTES_KEY, JSON.stringify(quotes));
-    try {
-      await apiFetch("/quotes", {
-        method: "PUT",
-        body: JSON.stringify({ quotes }),
-      });
-    } catch (e) {
-      console.warn("Could not sync quotes to server", e);
-      throw e;
-    }
+    await apiFetch("/quotes", {
+      method: "PUT",
+      body: JSON.stringify({ quotes }),
+    });
   },
 
   async upsertQuote(quote, allQuotes) {
     localStorage.setItem(QUOTES_KEY, JSON.stringify(allQuotes));
-    try {
-      await apiFetch("/quotes", {
-        method: "POST",
-        body: JSON.stringify({ quotes: [quote] }),
-      });
-    } catch (e) {
-      console.warn("Could not sync quote to server", e);
-    }
+    await apiFetch("/quotes", {
+      method: "POST",
+      body: JSON.stringify({ quotes: [quote] }),
+    });
   },
 
   async deleteQuote(id, allQuotes) {
     localStorage.setItem(QUOTES_KEY, JSON.stringify(allQuotes));
-    try {
-      await apiFetch(`/quotes?id=${encodeURIComponent(id)}`, { method: "DELETE" });
-    } catch (e) {
-      console.warn("Could not delete on server", e);
-    }
+    await apiFetch(`/quotes?id=${encodeURIComponent(id)}`, { method: "DELETE" });
   },
 
   async clearQuotes() {
     localStorage.removeItem(QUOTES_KEY);
-    try {
-      await apiFetch("/quotes", { method: "DELETE" });
-    } catch (e) {
-      console.warn("Could not clear on server", e);
-    }
+    await apiFetch("/quotes", { method: "DELETE" });
   },
 
   async loadPricing() {

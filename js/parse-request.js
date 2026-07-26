@@ -147,7 +147,7 @@ export function parseRequest(raw, S, { LOCATIONS, setLoc }) {
   } else if (/move[\s-]*in|moving in/.test(t)) {
     S.svc = "movein";
     found.push("move-in");
-  } else if (/deep clean|deep cleaning|deep|first[\s-]*time/.test(t)) {
+  } else if (/deep[\s-]*clean|deep cleaning|first[\s-]*time|first clean/.test(t)) {
     S.svc = "deep";
     found.push("deep clean");
   } else if (/post[\s-]*construction|after construction|renovation clean|remodel clean/.test(t)) {
@@ -159,6 +159,14 @@ export function parseRequest(raw, S, { LOCATIONS, setLoc }) {
   } else if (/hourly|by the hour|per hour/.test(t)) {
     S.svc = "hourly";
     found.push("hourly");
+  }
+
+  if (/\b(commercial|office|retail|storefront|business property|business)\b/.test(t)) {
+    S.industry = "com";
+    found.push("commercial");
+  } else if (/\b(residential|home|house|apartment|condo|townhome)\b/.test(t)) {
+    S.industry = "res";
+    found.push("residential");
   }
 
   if (/every two weeks|every other week|bi[\s-]*weekly|biweekly|every 2 weeks|fortnight/.test(t)) {
@@ -210,6 +218,18 @@ function explicitNoBasement(t) {
 
 export function resetScopeForParse(S, BLANK) {
   const loc = S.loc;
-  Object.assign(S, { ...BLANK, loc });
+  Object.assign(S, {
+    industry: BLANK.industry,
+    svc: BLANK.svc,
+    freq: BLANK.freq,
+    beds: 0,
+    baths: 0,
+    half: 0,
+    sqft: 0,
+    basement: false,
+    hours: BLANK.hours,
+    crew: BLANK.crew,
+    loc,
+  });
   S.extras = new Set();
 }

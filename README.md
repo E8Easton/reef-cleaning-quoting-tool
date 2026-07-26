@@ -48,7 +48,7 @@ Without Supabase env vars, the UI still works; quotes and pricing fall back to *
 
 ## Thumbtack auto-fill behavior
 
-**Read it & fill in** only turns on extras when the pasted text clearly asks for them:
+**Fill in what you can** only turns on extras when the pasted customer message clearly asks for them:
 
 - **No pets** / **no dogs** / **pet-free** → pets extra stays **off** (avoids +$15 mistakes).
 - Affirmative phrases like **pets in home**, **have pets**, or **with dogs** → pets extra **on**.
